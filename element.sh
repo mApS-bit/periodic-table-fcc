@@ -1,7 +1,8 @@
+#!/bin/bash
 #script to manage user requestes
 if [[ -z $1 ]]; then 
   echo "Please provide an element as an argument."
-  exit 1
+  exit 0
 fi
 
 PSQL="psql -X --username=freecodecamp --dbname=periodic_table --no-align --tuples-only -c"
@@ -10,30 +11,33 @@ PSQL="psql -X --username=freecodecamp --dbname=periodic_table --no-align --tuple
 #If the argument input to your element.sh script doesn't exist
 # as an atomic_number, symbol, or name in the database,
 # the only output should be I could not find that element in the database.
-ATOMIC_NUMBER=$($PSQL "SELECT atomic_number FROM elements WHERE atomic_number ='$1'")
+ATOMIC_NUMBER=$($PSQL "SELECT atomic_number FROM elements WHERE atomic_number =$1")
 
 if [[ -z $ATOMIC_NUMBER ]]; then
   ATOMIC_NUMBER=$($PSQL "SELECT atomic_number FROM elements WHERE symbol ='$1'")
 fi
 
-if [[ -z $ATMOIC_NUMBER ]]; then
+if [[ -z $ATOMIC_NUMBER ]]; then
   ATOMIC_NUMBER=$($PSQL "SELECT atomic_number FROM elements WHERE name = '$1'")
 fi
 
-if [[ -z $ATOMIC_NUMBER && -z $SYMBOL && -z $NAME ]]; then
+#echo "Here is $ATOMIC_NUMBER"
+
+if [[ -z $ATOMIC_NUMBER  ]]; then
   echo "I could not find that element in the database."
   exit 0
 fi
 
 
-SYMBOL=$($PSQL "SELECT symbol FROM elements WHERE symbol ='$1'")
-NAME=$($PSQL "SELECT name FROM elements WHERE name = '$1'")
+INFO=$($PSQL "
+  SELECT e.atomic_number, e.symbol, e.name, p.atomic_mass, t.type, p.melting_point_celsius, p.boiling_point_celsius
+  FROM elements e
+  INNER JOIN properties p USING(atomic_number)
+  INNER JOIN types t USING(type_id)
+  WHERE e.atomic_number=$ATOMIC_NUMBER
+")
 
-#Properties table variables
-MASS=1.008
-MELT=-259.1
-BOIL=-252.9
-#type table variables
-TYPE="nonmetal"
+# Separar resultados en variables (IFS = separador)
+IFS="|" read ATOMIC_NUMBER SYMBOL NAME MASS TYPE MELT BOIL <<< "$INFO"
 
-echo "The element with atomic number $ATOMIC_NUMBER is Hydrogen ($SYMBOL). It's a nonmetal, with a mass of $MASS amu. $NAME has a melting point of $MELT celsius and a boiling point of $BOIL celsius."
+echo "The element with atomic number $ATOMIC_NUMBER is $NAME ($SYMBOL). It's a nonmetal, with a mass of $MASS amu. $NAME has a melting point of $MELT celsius and a boiling point of $BOIL celsius."
